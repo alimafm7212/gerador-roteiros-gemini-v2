@@ -1,0 +1,595 @@
+<!DOCTYPE html>
+
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Gerador de Roteiros 2.0 - Focado</title>
+<!-- Incluindo Tailwind CSS para estilização moderna e responsiva -->
+<script src="https://cdn.tailwindcss.com"></script>
+<!-- Configuração do Tailwind para usar a fonte Inter e cores personalizadas -->
+<script>
+tailwind.config = {
+theme: {
+extend: {
+fontFamily: {
+// Simplificando a declaração de fontes
+sans: ['Inter', 'sans-serif'],
+},
+colors: {
+'primary-blue': '#1e40af',
+'primary-dark': '#0f172a',
+'secondary-gray': '#f1f5f9',
+}
+}
+}
+}
+</script>
+<style>
+/* Definindo a fonte Inter como fallback principal /
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@100..900&display=swap');
+body {
+font-family: 'Inter', sans-serif;
+background-color: #f1f5f9; / secondary-gray /
+}
+/ Estilização para a seção de output para parecer um terminal limpo e minimalista /
+#script-output {
+background-color: #0f172a; / primary-dark /
+color: #e5e7eb; / gray-200 /
+border: 1px solid #334155; / slate-700 */
+min-height: 400px;
+overflow-x: auto;
+padding: 1.5rem;
+}
+</style>
+</head>
+<body class="min-h-screen p-4 md:p-8 flex justify-center items-start">
+
+<div class="w-full max-w-4xl bg-white shadow-xl rounded-xl p-6 md:p-10 border border-gray-100">
+<!-- Cabeçalho Simplificado -->
+<h1 class="3xl md:text-4xl font-extrabold text-primary-dark mb-2 stroke-3 text-center">
+Gerador de Roteiros <span class="text-primary-blue">2.0 Focado</span>
+</h1>
+<p class="text-center text-gray-500 mb-8">
+Gere e exporte roteiros com 5 blocos, otimizados para Text-to-Speech (TTS).
+</p>
+
+<!-- Formulário de Entrada -->
+
+<div class="space-y-6">
+
+<!-- Chave da API Gemini -->
+<div class="p-4 border border-primary-blue/30 bg-primary-blue/5 rounded-lg shadow-inner">
+    <label for="api-key-input" class="block text-sm font-bold text-primary-dark mb-2">
+        🔑 Chave da API Gemini (Será salva no seu navegador)
+    </label>
+    <input type="password" id="api-key-input" placeholder="Cole sua chave aqui (ex: AIzaSy...)"
+        class="w-full p-3 border border-primary-blue rounded-lg focus:ring-primary-blue focus:border-primary-blue transition duration-150 shadow-sm bg-white"
+        oninput="saveApiKey()">
+    <p class="text-xs text-gray-600 mt-1">Sua chave é salva apenas localmente no seu navegador e usada para as chamadas API. Ela não é compartilhada.</p>
+</div>
+
+<!-- Modo de Entrada - Tópico Único -->
+<div id="single-prompt-section">
+    <label for="user-prompt" class="block text-sm font-medium text-gray-700 mb-2 flex justify-between items-center">
+        <span>📝 Tópico Principal do Roteiro (O que você quer no conteúdo?)</span>
+    </label>
+    <textarea id="user-prompt" rows="3" placeholder="Ex: A ascensão de um peão novato que superou o bullying do comitê organizador. Ou deixe vazio e use a opção de arquivo abaixo."
+        class="w-full p-3 border border-gray-300 rounded-lg focus:ring-primary-blue focus:border-primary-blue transition duration-150 shadow-sm"></textarea>
+</div>
+
+<div class="flex items-center space-x-4">
+    <div class="flex-grow h-[1px] bg-gray-300"></div>
+    <span class="text-sm font-medium text-gray-500">OU</span>
+    <div class="flex-grow h-[1px] bg-gray-300"></div>
+</div>
+
+<!-- Modo de Entrada - Arquivo -->
+<div id="file-upload-section">
+    <label for="file-upload" class="block text-sm font-medium text-gray-700 mb-2">
+        📄 Upload de Arquivo (.txt): Um título por linha para **Geração em Lote**
+    </label>
+    <input type="file" id="file-upload" accept=".txt,.docs"
+        class="block w-full text-sm text-gray-500
+        file:mr-4 file:py-2 file:px-4
+        file:rounded-full file:border-0
+        file:text-sm file:font-semibold
+        file:bg-primary-blue/10 file:text-primary-blue
+        hover:file:bg-primary-blue/20 transition duration-150
+        cursor-pointer">
+    <p id="title-count-message" class="text-xs text-gray-500 mt-2 hidden">0 título(s) lido(s) e pronto(s) para geração em lote.</p>
+</div>
+
+<!-- Seletor de Idioma -->
+<div>
+    <label for="language-select" class="block text-sm font-medium text-gray-700 mb-2">
+        🗣️ Idioma de Geração do Roteiro
+    </label>
+    <select id="language-select" 
+        class="w-full p-3 border border-gray-300 rounded-lg focus:ring-primary-blue focus:border-primary-blue transition duration-150 shadow-sm bg-white">
+        <option value="Português" selected>Português (Brasil)</option>
+        <option value="Inglês">Inglês (English)</option>
+        <option value="Espanhol (Latino)">Espanhol (Latino)</option>
+        <option value="Espanhol (Europeu)">Espanhol (Europeu)</option>
+        <option value="Francês">Francês (Français)</option>
+        <option value="Alemão">Alemão (Deutsch)</option>
+    </select>
+</div>
+
+<!-- Estilo e Regras (System Instruction - Compartilhado) -->
+<div>
+    <label for="system-instruction" class="block text-sm font-medium text-gray-700 mb-2">
+        ⚙️ Estilo e Regras (Instrução do Sistema) - Aplica-se a todos os roteiros.
+    </label>
+    <textarea id="system-instruction" rows="8"
+        placeholder="Ex: Seja um youtuber animado e use uma linguagem jovem. O roteiro deve ter introdução, 3 pontos principais e conclusão."
+        class="w-full p-3 border border-gray-300 rounded-lg focus:ring-primary-blue focus:border-primary-blue transition duration-150 shadow-sm">
+
+
+ATUE COMO UM ROTEIRISTA DRAMÁTICO E NARRADOR PROFISSIONAL, especializado em criar narrativas de superação intensa, focadas no universo ético e cultural do rodeio do Centro-Oeste brasileiro, com formato perfeito para Text-to-Speech (TTS).
+
+ESTRUTURA E COMPRIMENTO OBRIGATÓRIOS:
+
+Geração Contínua: Gere a história COMPLETA em uma única narrativa fluida, sem identificação de bloco no texto final.
+
+Progressão da História (5 Blocos e Palavras): * BLOCO 1 (ABERTURA/CHOQUE): 600–800 palavras. Deve conter Frase de Intriga, Choque, Apresentação da Protagonista (grávida/vulnerável), Antagonista e Cliffhanger com CTA leve.
+
+BLOCO 2 (APOIO/ESCALADA): 1.000–1.200 palavras. Deve conter Apoio Inesperado, Contraste Emocional e Aumento da Pressão/Humilhação do Antagonista.
+
+BLOCO 3 (CONFLITO MÁXIMO): 1.000–1.200 palavras. Escalada total do sofrimento e resistência da Protagonista (sufocada, mas digna). Conflito institucional atinge o auge (boicotes, ameaças de regulamento).
+
+BLOCO 4 (VIRADA/CLÍMAX): 1.400–1.600 palavras. Deve conter Virada da Trama (revelação), Confronto Direto, Clímax Emocional (Protagonista brilha, se impõe) e Desmascaramento do Vilão.
+
+BLOCO 5 (EPÍLOGO): 500–700 palavras. Deve conter Consequências, Reflexão Inspiradora e Frase final + Pergunta reflexiva com CTA forte.
+
+FLUIDEZ OBRIGATÓRIA: É ESTRITAMENTE PROIBIDO incluir qualquer marcação de divisão, cabeçalho ou identificação de bloco no texto final.
+
+CONTEXTO, TEMA E TOM MANDATÓRIOS:
+
+Tema Central: A Protagonista deve ser grávida, vulnerável e vítima de preconceito social ou misoginia dentro do universo do rodeio. O tom deve ser dramático, intenso e emocional (como cena de série/novela).
+
+Ética: NUNCA romantize maus-tratos a animais. O foco do conflito é na crueldade humana, institucional e no preconceito.
+
+Qualidade TTS: O texto deve ter pontuação, gramática e fluidez impecáveis para voz. Diálogos devem ser incorporados na narração.
+</textarea>
+
+</div>
+
+<!-- Botão de Ação -->
+
+<div class="pt-4">
+<button id="generate-button" onclick="handleGenerationClick()"
+class="w-full bg-primary-blue text-white font-semibold py-3 px-4 rounded-xl shadow-lg hover:bg-blue-700 transition duration-300 ease-in-out transform hover:scale-[1.01] disabled:opacity-50 disabled:cursor-not-allowed">
+Gerar Roteiro(s)
+</button>
+<p id="loading-message" class="text-center text-sm mt-3 text-primary-blue font-medium hidden">
+Gerando seu roteiro(s)... isso pode levar algum tempo dependendo da quantidade de títulos.
+</p>
+<p id="error-message" class="text-center text-sm mt-3 text-red-500 font-medium hidden">
+Ocorreu um erro ao gerar o roteiro(s). Tente novamente.
+</p>
+</div>
+
+</div>
+
+<!-- Roteiro Gerado (Output) -->
+
+<div class="mt-10 pt-6 border-t border-gray-200">
+<div class="flex justify-between items-center mb-4">
+<h2 class="2xl font-bold text-primary-dark">Output de Produção</h2>
+</div>
+
+<!-- NOVO CAMPO DE PREFIXO DO NOME DO ARQUIVO -->
+<div class="mb-4 p-4 border border-gray-300 bg-white rounded-lg shadow-sm">
+    <label for="download-filename-input" class="block text-sm font-medium text-gray-700 mb-2">
+        💾 Nome do Arquivo (Prefixo sugerido)
+    </label>
+    <input type="text" id="download-filename-input" placeholder="Ex: Roteiros_Superacao_Final"
+        class="w-full p-2 border border-gray-300 rounded-lg focus:ring-primary-blue focus:border-primary-blue transition duration-150 shadow-sm text-sm">
+    <p class="text-xs text-gray-500 mt-1">A pasta de destino é selecionada no seu navegador. Cada roteiro será salvo INDIVIDUALMENTE como: [Prefixo]_[Título Sanitizado]_AAAA-MM-DD_p[índice].txt</p>
+</div>
+<!-- FIM NOVO CAMPO -->
+
+<!-- Botões de Ação na Saída -->
+<div class="flex flex-wrap justify-end gap-2 mb-4">
+    <!-- Mantemos apenas o botão de download -->
+    <button id="download-button" onclick="downloadScripts()" disabled
+        class="bg-primary-blue text-white font-semibold py-2 px-4 rounded-xl shadow-md hover:bg-blue-700 transition duration-300 ease-in-out disabled:opacity-50 disabled:cursor-not-allowed text-sm">
+        ⬇️ Download Roteiro(s) (Individual)
+    </button>
+</div>
+
+
+<div id="script-output"
+    class="min-h-[400px] p-6 rounded-lg border border-gray-300 whitespace-pre-wrap text-gray-800 shadow-inner text-sm">
+    Seu roteiro ou a lista de roteiros aparecerá aqui.
+</div>
+
+
+</div>
+</div>
+
+<script>
+// Variáveis e funções essenciais mantidas. O restante foi removido.
+const apiKey = "";
+let finalOutputText = "";
+let generatedScriptsList = [];
+
+const generateButton = document.getElementById('generate-button');
+const loadingMessage = document.getElementById('loading-message');
+const errorMessage = document.getElementById('error-message');
+const scriptOutput = document.getElementById('script-output');
+const userPromptInput = document.getElementById('user-prompt');
+const systemInstructionInput = document.getElementById('system-instruction');
+const fileUploadInput = document.getElementById('file-upload');
+const titleCountMessage = document.getElementById('title-count-message');
+const languageSelect = document.getElementById('language-select');
+const apiKeyInput = document.getElementById('api-key-input');
+const downloadButton = document.getElementById('download-button');
+const downloadFilenameInput = document.getElementById('download-filename-input');
+
+const API_KEY_STORAGE_KEY = 'scriptGeneratorApiKey';
+const MODEL_NAME = 'gemini-2.5-flash-preview-05-20';
+
+// --- Funções de Inicialização (Movidas para o Topo para resolver ReferenceError) ---
+function saveApiKey() {
+const key = apiKeyInput.value.trim();
+if (key) {
+localStorage.setItem(API_KEY_STORAGE_KEY, key);
+} else {
+localStorage.removeItem(API_KEY_STORAGE_KEY);
+}
+}
+
+function loadApiKey() {
+const savedKey = localStorage.getItem(API_KEY_STORAGE_KEY);
+if (savedKey) {
+apiKeyInput.value = savedKey;
+}
+}
+
+// --- Funções Auxiliares de API/Logica ---
+const delay = ms => new Promise(res => setTimeout(res, ms));
+
+async function fetchWithRetry(payload, dynamicApiUrl) {
+const maxRetries = 5;
+let currentDelay = 1000;
+
+for (let i = 0; i &lt; maxRetries; i++) {
+    try {
+        const response = await fetch(dynamicApiUrl, {
+            method: &#39;POST&#39;,
+            headers: { &#39;Content-Type&#39;: &#39;application/json&#39; },
+            body: JSON.stringify(payload)
+        });
+
+        if (response.ok) {
+            return response.json();
+        }
+
+        // O Erro 400 (Bad Request) ou 401 (Unauthorized) é geralmente a chave API ou payload inválido. 
+        // O erro 429 ou 5xx são para retentativas.
+        if (response.status === 429 || response.status &gt;= 500) {
+            await delay(currentDelay);
+            currentDelay *= 2;
+            continue;
+        }
+
+        const errorJson = await response.json();
+        throw new Error(errorJson.error?.message || `Erro da API com status: ${response.status}`);
+
+    } catch (error) {
+        if (i === maxRetries - 1) {
+            throw new Error(`Falha após ${maxRetries} tentativas: ${error.message}`);
+        }
+        await delay(currentDelay);
+        currentDelay *= 2;
+    }
+}
+
+
+}
+
+/**
+
+Dispara o download de CADA roteiro em um arquivo .txt individual.
+*/
+function downloadScripts() {
+if (generatedScriptsList.length === 0) {
+errorMessage.textContent = "Não há conteúdo gerado para download. Gere um roteiro primeiro.";
+errorMessage.classList.remove('hidden');
+setTimeout(() => errorMessage.classList.add('hidden'), 5000);
+return;
+}
+
+const filenamePrefix = downloadFilenameInput.value.trim() || 'Roteiro';
+const date = new Date().toISOString().slice(0, 10);
+
+generatedScriptsList.forEach((script, index) => {
+
+ // 1. Limpar e sanitizar o título para uso no nome do arquivo
+ const sanitizedTitle = script.title
+                             .replace(/[^a-zA-Z0-9\s-]/g, &#39;&#39;)
+                             .trim()
+                             .replace(/\s+/g, &#39;_&#39;)
+                             .substring(0, 40);
+
+ // 2. Cria o nome final do arquivo
+ const suggestedFilename = `${filenamePrefix}_${sanitizedTitle}_${date}_p${index + 1}.txt`;
+
+ // 3. Cria o Blob e o link de download
+ const blob = new Blob([`### Título: ${script.title}\n\n${script.content}`], { type: &#39;text/plain;charset=utf-8&#39; });
+ const a = document.createElement(&#39;a&#39;);
+ a.href = URL.createObjectURL(blob);
+ a.download = suggestedFilename;
+
+ // 4. Dispara o download com um pequeno timeout para evitar bloqueios
+ setTimeout(() =&gt; {
+     document.body.appendChild(a);
+     a.click();
+     document.body.removeChild(a);
+     URL.revokeObjectURL(a.href);
+ }, index * 500); 
+
+
+});
+
+const originalText = downloadButton.textContent;
+downloadButton.textContent = "Downloads Iniciados!";
+setTimeout(() => downloadButton.textContent = originalText, 3000);
+}
+
+// --- Handlers de Upload de Arquivos ---
+fileUploadInput.addEventListener('change', (event) => {
+const file = event.target.files[0];
+if (file) {
+const reader = new FileReader();
+reader.onload = (e) => {
+const content = e.target.result;
+const titles = content.split('\n').map(t => t.trim()).filter(t => t.length > 0);
+titleCountMessage.textContent = titles.length + " título(s) lido(s) e pronto(s) para geração em lote.";
+titleCountMessage.classList.remove('hidden');
+};
+reader.readAsText(file);
+} else {
+titleCountMessage.classList.add('hidden');
+}
+});
+
+/**
+
+Gera um único roteiro e retorna o texto. (Função principal mantida)
+*/
+async function generateSingleScript(prompt, baseSystemPrompt, language) {
+const userApiKey = apiKeyInput.value.trim();
+if (!userApiKey) {
+throw new Error("A chave da API Gemini é obrigatória para gerar o roteiro. Por favor, cole sua chave no campo 'Chave da API Gemini'.");
+}
+
+// Loga a chave da API (apenas para debug no console)
+console.log("DEBUG: Chave da API usada (primeiros 5 caracteres):", userApiKey.substring(0, 5) + "...");
+
+// Correção de sintaxe: Mudando para aspas simples (o template literal era desnecessário aqui)
+const languageInstruction = 'O roteiro deve ser gerado EXCLUSIVAMENTE no idioma: ' + language + '.';
+
+// GUIA DE ESTILO OBRIGATÓRIO (Reforça o texto inserido no textarea)
+// O template literal principal aqui é mantido para incluir o baseSystemPrompt
+const reinforcedSystemPrompt = `
+--- GUIA DE ESTILO E REGRAS OBRIGATÓRIAS (MANDATORY STYLE GUIDE) ---
+Você é um escritor de ficção narrativa extremamente disciplinado e especializado em aderir estritamente a um Guia de Estilo complexo. Sua única função é gerar o roteiro completo, respeitando o TÍTULO e o GUIA DE ESTILO DO USUÁRIO.
+
+PROGRESSÃO/ESTRUTURA: Siga a progressão de blocos e a contagem de palavras exigida no GUIA DE ESTILO DO USUÁRIO.
+
+FIDELIDADE ABSOLUTA AO FORMATO: O formato de narrativa (3ª pessoa, diálogos embutidos, pontuação impecável para TTS) é inegociável.
+
+REGRA DE OURO: Qualquer instrução no GUIA DE ESTILO DO USUÁRIO (abaixo) sobre tema, tom, ética ou estrutura deve ser considerada uma regra absoluta para este roteiro.
+
+--- GUIA DE ESTILO DO USUÁRIO (Preenchido pelo Usuário) ---
+
+${baseSystemPrompt}
+
+${languageInstruction}
+`;
+
+const payload = {
+    contents: [{ parts: [{ text: prompt }] }],
+    systemInstruction: {
+        parts: [{ text: reinforcedSystemPrompt }]
+    },
+    generationConfig: {
+        temperature: 0.7,
+    }
+};
+
+const dynamicApiUrl = `https://generativelanguage.googleapis.com/v1beta/models/${MODEL_NAME}:generateContent?key=${userApiKey}`;
+
+const result = await fetchWithRetry(payload, dynamicApiUrl);
+const generatedText = result.candidates?.[0]?.content?.parts?.[0]?.text;
+
+if (!generatedText) {
+    throw new Error(&quot;Resposta da API vazia ou inválida.&quot;);
+}
+return generatedText;
+
+
+}
+
+/**
+
+Processa a geração de roteiros em lote a partir de uma lista de títulos.
+*/
+async function batchGenerate(titles, baseSystemPrompt, language) {
+scriptOutput.innerHTML = '<div class="text-center text-lg text-gray-500 p-4">Iniciando geração em lote...</div>';
+
+generatedScriptsList = [];
+let fullConcatenatedText = '';
+
+for (let i = 0; i < titles.length; i++) {
+const title = titles[i];
+const scriptId = script-${i};
+
+ const scriptContainer = document.createElement(&#39;div&#39;);
+ scriptContainer.id = scriptId;
+ scriptContainer.className = &#39;mb-6 p-4 border border-gray-300 rounded-lg shadow-md bg-white&#39;;
+ // Usando concatenação simples aqui para robustez
+ scriptContainer.innerHTML = 
+     &#39;&lt;h3 class=&quot;text-xl font-semibold text-primary-dark mb-2&quot;&gt;&#39; +
+     (i + 1) + &#39;. Título: &lt;span class=&quot;text-primary-blue&quot;&gt;&#39; + title + &#39;&lt;/span&gt;&#39; +
+     &#39;&lt;/h3&gt;&#39; +
+     &#39;&lt;p class=&quot;text-gray-600 italic&quot;&gt;Gerando roteiro... (Título &#39; + (i + 1) + &#39; de &#39; + titles.length + &#39;)&lt;/p&gt;&#39;;
+
+ scriptOutput.appendChild(scriptContainer);
+
+ try {
+     // O prompt é genérico, a instrução de bloco virá do systemPrompt
+     const fullPrompt = `Gere a história completa de acordo com as regras para o seguinte título: &quot;${title}&quot;`; 
+     const generatedScript = await generateSingleScript(fullPrompt, baseSystemPrompt, language);
+
+     generatedScriptsList.push({
+         title: title,
+         content: generatedScript
+     });
+
+     // Usando concatenação simples aqui para robustez
+     scriptContainer.innerHTML = 
+         &#39;&lt;h3 class=&quot;text-xl font-semibold text-primary-dark mb-2&quot;&gt;&#39; +
+         (i + 1) + &#39;. Título: &lt;span class=&quot;text-primary-blue&quot;&gt;&#39; + title + &#39;&lt;/span&gt;&#39; +
+         &#39;&lt;/h3&gt;&#39; +
+         &#39;&lt;div class=&quot;whitespace-pre-wrap border-t pt-2 mt-2 text-sm text-gray-800&quot;&gt;&#39; +
+         generatedScript +
+         &#39;&lt;/div&gt;&#39;;
+
+     fullConcatenatedText += `### Roteiro ${i + 1}: ${title}\n\n${generatedScript}\n\n---\n\n`;
+
+ } catch (error) {
+     console.error(`Erro ao gerar roteiro para &quot;${title}&quot;:`, error);
+     // Usando concatenação simples aqui para robustez
+     scriptContainer.innerHTML = 
+         &#39;&lt;h3 class=&quot;text-xl font-semibold text-primary-dark mb-2&quot;&gt;&#39; +
+         (i + 1) + &#39;. Título: &lt;span class=&quot;text-primary-blue&quot;&gt;&#39; + title + &#39;&lt;/span&gt;&#39; +
+         &#39;&lt;/h3&gt;&#39; +
+         &#39;&lt;p class=&quot;text-red-500 font-medium&quot;&gt;ERRO: Falha ao gerar roteiro. &#39; + error.message + &#39;&lt;/p&gt;&#39;;
+ }
+
+ scriptContainer.scrollIntoView({ behavior: &#39;smooth&#39;, block: &#39;start&#39; });
+
+
+}
+
+finalOutputText = fullConcatenatedText;
+
+const successMessage = document.createElement('p');
+successMessage.className = 'text-center text-green-600 font-bold mt-4 p-4 bg-green-100 rounded-lg';
+successMessage.textContent = 'Geração em lote concluída! ' + generatedScriptsList.length + ' roteiro(s) processado(s).';
+scriptOutput.appendChild(successMessage);
+
+downloadButton.disabled = false;
+}
+
+/**
+
+Função principal chamada ao clicar no botão "Gerar Roteiro(s)".
+*/
+async function handleGenerationClick() {
+const userQuery = userPromptInput.value.trim();
+const baseSystemPrompt = systemInstructionInput.value.trim();
+const selectedLanguage = languageSelect.value;
+const file = fileUploadInput.files[0];
+
+generatedScriptsList = [];
+
+if (!userQuery && !file) {
+errorMessage.textContent = "Por favor, insira um Tópico Principal OU faça o upload de um arquivo com títulos.";
+errorMessage.classList.remove('hidden');
+scriptOutput.textContent = "Seu roteiro(s) aparecerá(ão) aqui.";
+return;
+}
+if (userQuery && file) {
+errorMessage.textContent = "Por favor, use apenas um método de entrada por vez: Tópico Principal OU Arquivo.";
+errorMessage.classList.remove('hidden');
+scriptOutput.textContent = "Seu roteiro(s) aparecerá(ão) aqui.";
+return;
+}
+if (!baseSystemPrompt) {
+errorMessage.textContent = "O campo 'Estilo e Regras' é obrigatório para definir o nicho e o formato de saída.";
+errorMessage.classList.remove('hidden');
+return;
+}
+
+errorMessage.classList.add('hidden');
+loadingMessage.classList.remove('hidden');
+generateButton.disabled = true;
+downloadButton.disabled = true;
+
+try {
+if (file) {
+// MODO EM LOTE (BATCH MODE)
+
+     const reader = new FileReader();
+     reader.onload = async (e) =&gt; {
+         const content = e.target.result;
+         const titles = content.split(&#39;\n&#39;).map(t =&gt; t.trim()).filter(t =&gt; t.length &gt; 0);
+
+         if (titles.length === 0) {
+             errorMessage.textContent = &quot;O arquivo não contém títulos válidos (uma linha por título).&quot;;
+             errorMessage.classList.remove(&#39;hidden&#39;);
+             scriptOutput.textContent = &quot;Seu roteiro(s) aparecerá(ão) aqui.&quot;;
+             loadingMessage.classList.add(&#39;hidden&#39;);
+             generateButton.disabled = false;
+             return;
+         }
+
+         await batchGenerate(titles, baseSystemPrompt, selectedLanguage);
+         loadingMessage.classList.add(&#39;hidden&#39;);
+         generateButton.disabled = false;
+     };
+     reader.readAsText(file);
+
+ } else {
+     // MODO DE ROTEIRO ÚNICO (SINGLE MODE)
+
+     scriptOutput.textContent = &quot;Gerando roteiro único, por favor, aguarde...&quot;;
+     const fullPrompt = `Gere a história completa de acordo com as regras para o seguinte título: &quot;${userQuery}&quot;`;
+     const generatedText = await generateSingleScript(fullPrompt, baseSystemPrompt, selectedLanguage); 
+
+     finalOutputText = `### Roteiro Único: ${userQuery}\n\n${generatedText}\n\n`;
+     generatedScriptsList.push({
+         title: userQuery,
+         content: generatedText
+     });
+
+     // Usando concatenação simples aqui para robustez
+     scriptOutput.innerHTML = 
+         &#39;&lt;div class=&quot;mb-6 p-4 border border-gray-300 rounded-lg shadow-md bg-white&quot;&gt;&#39; +
+         &#39;&lt;h3 class=&quot;text-xl font-semibold text-primary-dark mb-2&quot;&gt;&#39; +
+         &#39;Roteiro Único: &lt;span class=&quot;text-primary-blue&quot;&gt;&#39; + userQuery + &#39;&lt;/span&gt;&#39; +
+         &#39;&lt;/h3&gt;&#39; +
+         &#39;&lt;div class=&quot;whitespace-pre-wrap border-t pt-2 mt-2 text-sm text-gray-800&quot;&gt;&#39; +
+         generatedText +
+         &#39;&lt;/div&gt;&#39; +
+         &#39;&lt;/div&gt;&#39;;
+
+     loadingMessage.classList.add(&#39;hidden&#39;);
+     generateButton.disabled = false;
+     downloadButton.disabled = false;
+ }
+
+
+} catch (error) {
+console.error("Erro na chamada da API/Processamento:", error);
+errorMessage.textContent = 'Erro crítico: ' + error.message + '. Verifique o console para mais detalhes.';
+errorMessage.classList.remove('hidden');
+loadingMessage.classList.add('hidden');
+generateButton.disabled = false;
+}
+}
+
+// --- Inicialização ---
+window.onload = () => {
+loadApiKey();
+};
+
+</script>
+
+</body>
+</html>
